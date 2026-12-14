@@ -144,6 +144,27 @@ def test_reads_markdown_report_resource(monkeypatch) -> None:
     assert "Check complete" in resource["text"]
 
 
+def test_reads_json_report_resource(monkeypatch) -> None:
+    check = SimpleNamespace(
+        run=lambda: CheckResult("sample", "Sample", "test", Status.WARN, "Needs attention")
+    )
+    monkeypatch.setattr("win_dev_doctor.mcp_server.discover_checks", lambda selected=None: [check])
+    uri = "wdd://report"
+    request = {"jsonrpc": "2.0", "id": 104, "method": "resources/read", "params": {"uri": uri}}
+
+    resource = handle_jsonrpc_message(request)["result"]["contents"][0]
+
+    assert resource["uri"] == uri
+    assert resource["mimeType"] == "application/json"
+    report = json.loads(resource["text"])
+    assert report["isError"] is False
+    assert report["content"][0]["type"] == "text"
+    results = json.loads(report["content"][0]["text"])
+    assert results[0]["id"] == "sample"
+    assert results[0]["status"] == "warn"
+    assert results[0]["summary"] == "Needs attention"
+
+
 def test_reads_path_resource_as_plain_json(monkeypatch) -> None:
     snapshot = SimpleNamespace(entries=["one"], missing=["missing"], duplicates=[], shadows=[])
     monkeypatch.setattr("win_dev_doctor.mcp_server.inspect_path", lambda: snapshot)
